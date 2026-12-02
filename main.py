@@ -48,6 +48,7 @@ class Bot:
         self.warmup_bars = hello.get("warmup_bars", 0)
         self.closes = {s: [] for s in self.symbols}
         self.latest = {}
+        self.latest_seq = {}
         self.bars_seen = 0
         self.peak_equity = int(hello["capital"]["quote_units"])
         self.entry_close = {}
@@ -81,6 +82,7 @@ class Bot:
             close = int(bar["c"])
             self.closes[symbol].append(close)
             self.latest[symbol] = close
+            self.latest_seq[symbol] = seq
         self.bars_seen += 1
         account = batch["account"]
         cash = int(account["cash_quote_units"])
@@ -134,6 +136,10 @@ class Bot:
                 continue
             close = self.latest.get(symbol)
             if close is None:
+                continue
+            # A symbol whose bar stopped arriving is priced on stale
+            # information; leave it alone until its bars resume.
+            if seq - self.latest_seq.get(symbol, seq) > 5:
                 continue
             qty = positions.get(symbol, 0)
             cur_val = self.value(symbol, qty)
